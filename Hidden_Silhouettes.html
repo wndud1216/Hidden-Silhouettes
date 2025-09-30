@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<!--
+Created using JS Bin
+http://jsbin.com
+
+Copyright (c) 2025 by wndud1216 (http://jsbin.com/rakuhas/2/edit)
+
+Released under the MIT license: http://jsbin.mit-license.org
+-->
+<meta name="robots" content="noindex">
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hidden Silhouettes</title>
+    <link rel="stylesheet" href="style.css">
+<style id="jsbin-css">
+body {
+    /* Flexbox 관련 속성 삭제 */
+    margin: 0;
+    padding: 20px;
+    font-family: serif;
+    background-color: #fafafa;
+}
+
+h3 {
+    text-align: center; /* 제목은 중앙 정렬 유지 */
+    margin-bottom: 20px;
+}
+
+.toolbox {
+    /* 도구 상자도 중앙에 위치하도록 수정 */
+    display: flex;
+    justify-content: center; /* Flexbox로 내부 아이템만 정렬 */
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 15px;
+    padding: 10px 20px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+}
+
+/* (기존 CSS 코드는 여기에 그대로 유지) */
+
+.toolbox label {
+    font-weight: bold;
+}
+
+.toolbox input[type="color"] {
+    width: 40px;
+    height: 40px;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+}
+
+.toolbox input[type="range"] {
+    cursor: pointer;
+}
+
+.toolbox button {
+    padding: 8px 15px;
+    border: 2px solid white;
+    background-color: #e6e6e6;
+    color: #212121;
+    border-radius: 5px;
+    box-shadow: 0 0 2px rgba(0,0,0,0.5);
+    cursor: pointer;
+    font-weight: bold;
+    font-family: serif;
+    transition: background-color 0.2s;
+}
+
+.toolbox button:hover {
+    background-color: #212121;
+    color: #fafafa;
+}
+
+
+
+#canvas-container {
+    position: relative; /* 캔버스들의 위치 기준점 */
+    border: 2px solid #333;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+
+/* 세 캔버스에 적용될 공통 스타일 */
+#canvas-container canvas {
+    position: absolute; /* 캔버스를 겹치기 위함 */
+    top: 0;
+    left: 0;
+}
+
+/* 그림용 캔버스는 배경이 투명해야 함 */
+#drawing-canvas {
+    background-color: transparent;
+    /* cursor: url('이미지 경로') x좌표 y좌표, 대체커서; */
+    cursor: url(https://i.imgur.com/3eTv0Ol.png) 16 16, crosshair;
+}
+
+/* ▼▼▼ 효과용 캔버스 스타일 추가 ▼▼▼ */
+#effects-canvas {
+    background-color: transparent;
+    pointer-events: none; /* 중요! 이 캔버스는 마우스 이벤트를 무시하고 통과시킴 */
+}
+
+/* 슬라이더 스타일링           */
+/* ================================== */
+
+/* --- 1. 슬라이더 기본 스타일 초기화 --- */
+#pen-width {
+    -webkit-appearance: none; /* 웹킷(크롬, 사파리) 기본 스타일 제거 */
+    appearance: none;
+    width: 150px; /* 슬라이더 바 길이 */
+    height: 8px;  /* 슬라이더 바 두께 */
+    background: transparent; /* 기본 배경 투명하게 */
+    outline: none;
+}
+
+/* --- 2. 슬라이더 핸들(썸) 스타일 --- */
+#pen-width::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;  /* 핸들 너비 */
+    height: 18px; /* 핸들 높이 */
+    background: #212121; /* 핸들(동그라미) 색상 */
+    border-radius: 50%; /* 동그랗게 만들기 */
+    border: 2px solid white;
+    box-shadow: 0 0 2px rgba(0,0,0,0.5);
+    cursor: pointer;
+    margin-top: -5px; /* 핸들을 트랙 중앙에 맞추기 */
+}
+
+/* 파이어폭스용 핸들 스타일 */
+#pen-width::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    background: #212121;
+    border-radius: 50%;
+    border: 2px solid white;
+    box-shadow: 0 0 2px rgba(0,0,0,0.5);
+    cursor: pointer;
+}
+
+/* --- 3. 슬라이더 바(트랙) 스타일 --- */
+#pen-width::-webkit-slider-runnable-track {
+    width: 100%;
+    height: 8px;
+    background: #DADADAFF; /* 바 색상 */
+    border-radius: 5px;
+}
+
+/* 파이어폭스용 바 스타일 */
+#pen-width::-moz-range-track {
+    width: 100%;
+    height: 8px;
+    background: #DADADAFF;
+    border-radius: 5px;
+}
+</style>
+</head>
+<body>
+    <h3>실루엣 위에 그림을 그리며 숨겨진 실루엣을 찾아보세요.</h3>
+
+    <div class="toolbox">
+        <label for="pen-color">색상:</label>
+        <input type="color" id="pen-color" value="#FF0000">
+
+        <label for="pen-width">굵기:</label>
+        <input type="range" id="pen-width" min="1" max="50" value="3" step="1">
+        <span id="width-display">3</span>
+
+        <button id="pen-btn" class="active">펜</button>
+        <button id="eraser-btn">지우개</button>
+        <button id="clear-btn">전체 삭제</button>
+        <button id="save-btn">저장</button>
+    </div>
+
+    <div id="canvas-container">
+      <canvas id="background-canvas"></canvas>
+      <canvas id="drawing-canvas"></canvas>
+      <canvas id="effects-canvas"></canvas>
+  </div>
+  
+    <script src="script.js"></script>
+<script id="jsbin-javascript">
+window.addEventListener('load', () => {
+    // --- 요소 선택 ---
+    const drawingCanvas = document.getElementById('drawing-canvas');
+    const ctx = drawingCanvas.getContext('2d');
+    const backgroundCanvas = document.getElementById('background-canvas');
+    const backgroundCtx = backgroundCanvas.getContext('2d');
+    const effectsCanvas = document.getElementById('effects-canvas'); // 효과용 캔버스 추가
+    const effectsCtx = effectsCanvas.getContext('2d');             // 효과용 컨텍스트 추가
+    
+    const colorPicker = document.getElementById('pen-color');
+    const widthSlider = document.getElementById('pen-width');
+    const widthDisplay = document.getElementById('width-display');
+    const penBtn = document.getElementById('pen-btn');
+    const eraserBtn = document.getElementById('eraser-btn');
+    const clearBtn = document.getElementById('clear-btn');
+
+    // --- 변수 설정 ---
+    let isDrawing = false;
+    let isErasing = false;
+    let lastX = 0;
+    let lastY = 0;
+  
+      // ▼▼▼ 빛 효과 그리기 함수 추가 ▼▼▼
+   function drawGlowEffect(x, y) {
+        // 1. 효과 캔버스를 깨끗하게 지웁니다. (이전 프레임의 빛 삭제)
+        effectsCtx.clearRect(0, 0, effectsCanvas.width, effectsCanvas.height);
+
+        // 2. 방사형 그라데이션(빛 효과) 생성
+        const glowSize = widthSlider.value * 2 ; // 펜 굵기에 비례하는 빛 크기
+        const gradient = effectsCtx.createRadialGradient(x, y, 0, x, y, glowSize);
+        
+        // 3. 그라데이션 색상 설정
+        gradient.addColorStop(0, 'rgba(254, 255, 179, .5)'); // 중앙: 밝은 흰색
+        gradient.addColorStop(1, 'rgba(254, 255, 179, 0)');   // 가장자리: 완전 투명
+
+        // 4. 그라데이션으로 원을 그려 빛 효과를 표현
+        effectsCtx.fillStyle = gradient;
+        effectsCtx.beginPath();
+        effectsCtx.arc(x, y, glowSize, 0, 2 * Math.PI);
+        effectsCtx.fill();
+    }
+  
+
+    // --- 함수 정의 ---
+    function updatePenProperties() {
+        ctx.strokeStyle = isErasing ? '#FFFFFF' : colorPicker.value;
+        ctx.lineWidth = widthSlider.value;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+    }
+
+    function startDrawing(e) {
+        isDrawing = true;
+        [lastX, lastY] = [e.offsetX, e.offsetY];
+
+        updatePenProperties();
+        ctx.beginPath();
+        ctx.moveTo(e.offsetX, e.offsetY);
+    }
+
+    function stopDrawing() {
+        isDrawing = false;
+        ctx.closePath();
+    }
+
+    function draw(e) {
+        if (!isDrawing) return;
+
+        // ▼▼▼ 지우개와 펜 로직 분리 ▼▼▼
+        if (isErasing) {
+            // 지우개 모드: clearRect로 그림용 캔버스의 일부를 지웁니다.
+            const eraserSize = widthSlider.value;
+            ctx.clearRect(e.offsetX - eraserSize / 2, e.offsetY - eraserSize / 2, eraserSize, eraserSize);
+        } else {
+            // 펜 모드: 기존 로직과 동일
+            updatePenProperties();
+            ctx.beginPath();
+            ctx.moveTo(lastX, lastY);
+            ctx.lineTo(e.offsetX, e.offsetY);
+            ctx.stroke();
+        }
+        
+        [lastX, lastY] = [e.offsetX, e.offsetY];
+    }
+
+    function activatePenMode() {
+        isErasing = false;
+        penBtn.classList.add('active');
+        eraserBtn.classList.remove('active');
+    }
+
+    function activateEraserMode() {
+        isErasing = true;
+        penBtn.classList.remove('active');
+        eraserBtn.classList.add('active');
+    }
+
+    function clearCanvas() {
+        // 이제 그림용 캔버스만 지우면 됩니다.
+        ctx.clearRect(0, 0, drawingCanvas.width, drawingCanvas.height);
+    }
+    
+    // ▼▼▼ 핵심 변경 부분 ▼▼▼
+    // 지정된 배경 이미지를 로드하는 함수
+    function loadDefaultBackground() {
+        const img = new Image();
+        img.onload = () => {
+            // 두 캔버스의 크기를 모두 이미지 크기에 맞춥니다.
+            drawingCanvas.width = img.width;
+            drawingCanvas.height = img.height;
+            backgroundCanvas.width = img.width;
+            backgroundCanvas.height = img.height;
+            effectsCanvas.width = img.width; 
+            effectsCanvas.height = img.height;
+            
+            // 이미지를 배경용 캔버스(아래층)에 한 번만 그립니다.
+            backgroundCtx.drawImage(img, 0, 0);
+        };
+        img.onerror = () => console.error("배경 이미지를 불러올 수 없습니다.");
+        img.src = 'https://i.imgur.com/drnNvKT.png'; 
+    }
+    // ▲▲▲ 핵심 변경 부분 ▲▲▲
+
+    // --- 이벤트 리스너 연결 ---
+    drawingCanvas.addEventListener('mousedown', startDrawing);
+    drawingCanvas.addEventListener('mouseup', stopDrawing);
+    drawingCanvas.addEventListener('mousemove', draw);
+    drawingCanvas.addEventListener('mouseout', stopDrawing);
+  
+    colorPicker.addEventListener('change', activatePenMode); // 색상 변경 시 자동으로 펜 모드 활성화
+
+    // ▼▼▼ 마우스 움직임 이벤트에 빛 효과 추가 ▼▼▼
+    drawingCanvas.addEventListener('mousemove', (e) => {
+        if (isDrawing) {
+            draw(e); // 그림 그리기
+        }
+        drawGlowEffect(e.offsetX, e.offsetY); // 빛 효과 그리기
+    });
+    
+    // ▼▼▼ 마우스가 캔버스를 떠나면 빛 효과 삭제 ▼▼▼
+    drawingCanvas.addEventListener('mouseout', () => {
+        effectsCtx.clearRect(0, 0, effectsCanvas.width, effectsCanvas.height);
+    });
+
+
+
+    widthSlider.addEventListener('input', () => {
+        widthDisplay.textContent = widthSlider.value;
+    });
+
+    penBtn.addEventListener('click', activatePenMode);
+    eraserBtn.addEventListener('click', activateEraserMode);
+    clearBtn.addEventListener('click', clearCanvas);
+
+    // 초기 설정
+    
+    activatePenMode(); // 페이지 로드 시 펜 모드로 시작
+    loadDefaultBackground();
+    widthDisplay.textContent = widthSlider.value;
+    loadDefaultBackground(); // 페이지가 로드되면 기본 배경 이미지를 불러옵니다.
+});
+</script>
+</body>
+</html>
